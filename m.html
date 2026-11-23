@@ -16,13 +16,13 @@
 </head>
 <body>
 <div class="box">
-  <h3>פותח את המייל…</h3>
-  <a id="mail" class="btn app" href="#">פתח ב-Mail של אפל</a>
+  <h3>שולח את המייל לטלגרם…</h3>
+  <a id="mail" class="btn app" href="#">שלח את המייל המלא לטלגרם</a>
   <a id="web" class="btn web" href="#">פתח ב-Gmail בדפדפן</a>
   <p id="msg"></p>
 </div>
 <script>
-  // ?t=<Gmail thread id (hex)>. On iPhone/iPad: Make hook looks up the Message-ID and 302s to message://
+  // ?t=<Gmail thread id (hex)>. On iPhone/Mac: Make hook sends the full email (+attachments) to Guy's Telegram chat
   var t = (new URLSearchParams(location.search).get('t') || '').replace(/[^0-9a-fA-F]/g, '');
   var mail = 'https://hook.eu2.make.com/akj29h903n7io0fce3s2vhc5x81g3i7s?t=' + t;
   var web = 'https://mail.google.com/mail/u/0/#all/' + t;
