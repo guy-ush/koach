@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex">
 <title>פתיחת מייל</title>
 <style>
+  #pick{display:none}
+  .small{font-size:13px;color:#888;text-decoration:underline;background:none;border:0;margin-top:14px}
   body{font-family:-apple-system,Segoe UI,Arial,sans-serif;background:#f7f3ea;color:#1f4d3a;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
   .box{text-align:center;padding:24px;max-width:340px}
   a.btn{display:block;margin:12px 0;padding:14px;border-radius:12px;text-decoration:none;font-size:17px}
@@ -16,24 +18,51 @@
 </head>
 <body>
 <div class="box">
-  <h3>פותח את המייל…</h3>
-  <a id="app" class="btn app" href="#">פתח באפליקציית Gmail</a>
+  <h3 id="title">פותח את המייל…</h3>
+  <div id="pick">
+    <p>באיזה מקום מופיע חשבון העבודה (gafp) ברשימת החשבונות באפליקציית Gmail?<br>(הבחירה נשמרת לפעם הבאה)</p>
+    <a class="btn app" data-a="1" href="#">ראשון ברשימה</a>
+    <a class="btn app" data-a="2" href="#">שני ברשימה</a>
+    <a class="btn app" data-a="3" href="#">שלישי ברשימה</a>
+  </div>
   <a id="web" class="btn web" href="#">פתח בדפדפן</a>
+  <button id="reset" class="small" style="display:none">נפתח חשבון אחר? שנה בחירה</button>
   <p id="msg"></p>
 </div>
 <script>
-  // Redirect helper for the morning brief: ?t=<Gmail thread id (hex)>
-  var t = (new URLSearchParams(location.search).get('t') || '').replace(/[^0-9a-fA-F]/g, '');
+  // ?t=<Gmail thread id (hex)>  [&a=<Gmail iOS account index>]
+  var q = new URLSearchParams(location.search);
+  var t = (q.get('t') || '').replace(/[^0-9a-fA-F]/g, '');
   var web = 'https://mail.google.com/mail/u/0/#all/' + t;
-  var app = 'googlegmail:///cv=' + t + '/accountId=1&create-new-tab';
   document.getElementById('web').href = web;
-  document.getElementById('app').href = app;
-  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  function appUrl(a){ return 'googlegmail:///cv=' + t + '/accountId=' + a + '&create-new-tab'; }
+  function getAcc(){ try { return localStorage.getItem('gmailAcc'); } catch(e){ return null; } }
+  function setAcc(a){ try { localStorage.setItem('gmailAcc', a); } catch(e){} }
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var mobile = ios || /Android/i.test(navigator.userAgent);
+  var btns = document.querySelectorAll('#pick a');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].href = appUrl(btns[i].getAttribute('data-a'));
+    btns[i].addEventListener('click', function(){ setAcc(this.getAttribute('data-a')); });
+  }
+  function showPick(){
+    document.getElementById('title').textContent = 'פתיחת המייל';
+    document.getElementById('pick').style.display = 'block';
+    document.getElementById('reset').style.display = 'none';
+    document.getElementById('msg').textContent = '';
+  }
+  document.getElementById('reset').addEventListener('click', function(){ try{localStorage.removeItem('gmailAcc');}catch(e){} showPick(); });
   if (!t) {
     document.getElementById('msg').textContent = 'חסר מזהה מייל בקישור.';
   } else if (ios) {
-    location.href = app;
+    var acc = (q.get('a') || '').replace(/\D/g, '') || getAcc();
+    if (acc) {
+      document.getElementById('reset').style.display = 'inline-block';
+      document.getElementById('msg').textContent = 'אם נפתחה תיבת הדואר ולא המייל – לחץ "שנה בחירה" ובחר מקום אחר ברשימה.';
+      location.href = appUrl(acc);
+    } else {
+      showPick();
+    }
   } else if (!mobile) {
     location.replace(web);
   }
