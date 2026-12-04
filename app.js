@@ -5,7 +5,10 @@
 'use strict';
 
 const CFG = window.KOACH_CONFIG || {};
-const KEY = 'koach.v1', SNAP_KEY = 'koach.snaps', TOKEN_KEY = 'koach.gtoken';
+// train.html is the training-only copy for friends: no nutrition, no Drive, no links to any account,
+// and its own storage, so it never touches the data of the full app on the same phone.
+const LITE = !!window.KOACH_LITE;
+const KEY = LITE ? 'koach-lite.v1' : 'koach.v1', SNAP_KEY = LITE ? 'koach-lite.snaps' : 'koach.snaps', TOKEN_KEY = 'koach.gtoken';
 const DEFAULT_LIFTS = [
   { id: 'squat', name: 'בק סקוואט', color: 'var(--squat)' },
   { id: 'ohp',   name: 'מיליטרי פרס', color: 'var(--ohp)' },
@@ -42,7 +45,7 @@ function save() {
 // Second copy in IndexedDB: if localStorage is wiped but IndexedDB survives, data comes back.
 const mirror = (() => {
   const open = () => new Promise((res, rej) => {
-    const r = indexedDB.open('koach', 1);
+    const r = indexedDB.open(LITE ? 'koach-lite' : 'koach', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
@@ -183,6 +186,7 @@ function route() {
   $('#sheet-root').innerHTML = ''; // a screen change (e.g. Android back) closes any open sheet
   const [, a = 'home', b] = (location.hash || '#/home').split('/');
   const tab = a === 'lift' ? 'home' : a === 'workout' ? 'workouts' : a;
+  if (LITE && db.nutrition) db.nutrition = null; // never nutrition in the training-only copy
   const ft = $('#tabs [data-tab="food"]'); if (ft) ft.hidden = !db.nutrition?.on;
   $$('#tabs button').forEach(x => x.setAttribute('aria-current', x.dataset.tab === tab ? 'page' : 'false'));
   $('#fab').hidden = !(a === 'home' || a === 'workouts');
@@ -336,8 +340,8 @@ function bindInstall() {
   const d = $('[data-dismiss]'); if (d) d.onclick = () => { db.settings.installDismissed = true; save(); route(); };
 }
 async function shareApp() {
-  const url = new URL('./', location.href).href;
-  const text = 'יומן כח-ZONE – מעקב RM ואימונים. הכל נשמר רק אצלך בטלפון, בלי הרשמה.';
+  const url = new URL('train.html', location.href).href;
+  const text = 'יומן כח-ZONE – מעקב RM ואימונים. הכל נשמר רק אצלך בטלפון, בלי הרשמה ובלי חשבון.';
   if (navigator.share) { try { await navigator.share({ title: 'יומן כח-ZONE', text, url }); } catch (e) { /* cancelled */ } return; }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('הקישור הועתק'); } catch (e) { prompt('העתק את הקישור:', url); }
 }
@@ -889,7 +893,7 @@ function renderSettings() {
     <div class="stack">
       <div class="list">
         <a class="li" href="guide.html" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg><div class="grow"><div class="t">מדריך שימוש</div><div class="s">איך מתקינים, רושמים RM ומתעדים אימון</div></div>${ICON.chev}</a>
-        <button class="li" data-share>${ICON.share}<div class="grow"><div class="t">שליחת האפליקציה לחבר</div><div class="s">כל אחד מקבל אפליקציה משלו, והנתונים נשמרים רק אצלו בטלפון</div></div>${ICON.chev}</button>
+        <button class="li" data-share>${ICON.share}<div class="grow"><div class="t">שליחת האפליקציה לחבר</div><div class="s">גרסת אימונים בלבד: בלי תזונה ובלי חיבור לחשבונות שלך. כל אחד מקבל אפליקציה משלו.</div></div>${ICON.chev}</button>
         ${standalone() ? '' : `<div class="li"><div class="grow"><div class="t">התקנה על הטלפון</div><div class="s">${installHow()}</div></div>${installEvt ? '<button class="btn sm primary" data-install>התקנה</button>' : ''}</div>`}
       </div>
 
