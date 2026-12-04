@@ -470,7 +470,8 @@ function liftSeries(id, m, from) {
   return [{ pts: trainingSeries(id, m).filter(p => p.d >= from), r: 3.5, ring: true }];
 }
 function renderProgress() {
-  if (!metric) metric = db.tests.length ? 'rm' : 'top';
+  // start on the view that actually has a graph: RM tests only once some lift has two of them, otherwise the training sessions
+  if (!metric) metric = lifts().some(l => availBases(l.id).some(r => testsFor(l.id, r).length >= 2)) || !db.workouts.length ? 'rm' : 'top';
   view.innerHTML = `
     <div class="top"><div><h1>התקדמות</h1><p class="muted small" id="pg-sub"></p></div></div>
     <div class="seg" style="margin-bottom:8px">${METRICS.map(([k, t]) => `<button data-metric="${k}">${t}</button>`).join('')}</div>
@@ -498,14 +499,16 @@ function fillProgress() {
       ${n ? `<span class="pg-val"><b>${kg(last.v)}</b> <small class="muted">${label}</small></span>` : ''}
       ${d ? `<span class="delta small ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${kg(Math.abs(d))}</span>` : ''}${ICON.chev}</button>`;
     const points = layers.reduce((a, x) => a + x.pts.length, 0);
-    if (!points) return `<div class="card chart-card pg-empty" style="--lc:${l.color}">${head}<p class="muted small">${metric === 'rm' ? 'אין עדיין בדיקת RM בטווח הזה. מוסיפים בלחיצה על התרגיל.' : 'אין עדיין אימונים עם התרגיל הזה בטווח הזה.'}</p></div>`;
-    if (points === 1) return `<div class="card chart-card pg-empty" style="--lc:${l.color}">${head}<p class="muted small">יש מדידה אחת (${fmtDate(last.d)}). הגרף יופיע אחרי המדידה הבאה.</p></div>`;
+    const toTrain = metric === 'rm' && trainingSeries(l.id, 'top').filter(p => p.d >= from).length >= 2 ? `<button class="btn sm ghost" data-metric-go="top" style="margin-top:6px">לראות את ההתקדמות לפי האימונים ←</button>` : '';
+    if (!points) return `<div class="card chart-card pg-empty" style="--lc:${l.color}">${head}<p class="muted small">${metric === 'rm' ? 'אין עדיין בדיקת RM בטווח הזה. מוסיפים בלחיצה על התרגיל.' : 'אין עדיין אימונים עם התרגיל הזה בטווח הזה.'}</p>${toTrain}</div>`;
+    if (points === 1) return `<div class="card chart-card pg-empty" style="--lc:${l.color}">${head}<p class="muted small">${metric === 'rm' ? `בדיקת RM אחת (${fmtDate(last.d)}). גרף הבדיקות יופיע אחרי הבדיקה הבאה.` : `אימון אחד (${fmtDate(last.d)}). הגרף יופיע אחרי האימון הבא.`}</p>${toTrain}</div>`;
     const shown = layers.filter(x => x.pts.length);
     return `<div class="card chart-card" style="--lc:${l.color}">${head}<div class="chart" data-chart="${l.id}"></div>
       ${metric === 'rm' && shown.length > 1 ? `<div class="legend">${shown.map(x => `<span><svg class="lg" viewBox="0 0 18 4"><line x1="1" y1="2" x2="17" y2="2" stroke="${l.color}" stroke-width="2.5" ${x.i ? 'stroke-dasharray="6 5" opacity=".75"' : ''}/></svg>${x.rm}RM</span>`).join('')}</div>` : ''}
     </div>`;
   }).join('') || `<div class="list"><div class="empty">אין תרגילים מוצגים</div></div>`;
   $$('#pg-cards [data-lift]').forEach(b => b.onclick = () => go('#/lift/' + b.dataset.lift));
+  $$('#pg-cards [data-metric-go]').forEach(b => b.onclick = () => { metric = b.dataset.metricGo; fillProgress(); });
   drawProgressCharts(cards);
   requestAnimationFrame(() => { box.style.minHeight = ''; });
 }
